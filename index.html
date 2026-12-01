@@ -306,7 +306,7 @@ button {
 
 .gate-card {
   width: min(420px, 100%);
-  padding: 34px 24px 30px;
+  padding: 34px 24px 36px;
   background: linear-gradient(160deg, rgba(255, 255, 255, 0.84), rgba(255, 236, 244, 0.72));
   backdrop-filter: blur(22px);
   -webkit-backdrop-filter: blur(22px);
@@ -349,12 +349,6 @@ button {
   font-size: 16.5px;
   color: var(--ink);
   margin-bottom: 24px;
-}
-
-.gate-note {
-  margin-top: 14px;
-  font-size: 13.5px;
-  color: var(--ink-soft);
 }
 
 /* ==================== MAIN CONTENT ==================== */
@@ -1457,7 +1451,6 @@ footer {
     <h1 class="km-title" id="gateName"></h1>
     <p class="km-prose gate-sub" id="gateSub"></p>
     <button class="btn-primary km-ui" id="openGateBtn">🎁 ចុចបើកអំណោយ</button>
-    <p class="km-ui gate-note">សូមបើកសំឡេងទូរស័ព្ទដើម្បីស្តាប់តន្ត្រី 🎵</p>
   </div>
 </div>
 
@@ -2356,10 +2349,9 @@ function loadAndPlayTrack(idx, allowSynthFallback = true) {
       fadeAudioElement(0.78, 1500);
     }).catch(err => {
       if (!isPlaying) return;
-      if (!allowSynthFallback || (err && err.name === 'NotAllowedError')) {
+      if (!allowSynthFallback) {
         isPlaying = false;
         updateMusicUI();
-        armFirstTapAudio();
       } else {
         failedTracks.add(trackIdx);
         const nextValid = findNextValidTrack(trackIdx + 1);
@@ -2418,30 +2410,13 @@ musicNextBtn.onclick = () => {
   loadAndPlayTrack(next, true);
 };
 
-let firstTapArmed = false;
-function armFirstTapAudio() {
-  if (firstTapArmed) return;
-  firstTapArmed = true;
-  const unlock = e => {
-    window.removeEventListener('pointerdown', unlock, true);
-    window.removeEventListener('keydown', unlock, true);
-    if (e.target && e.target.closest && e.target.closest('.music-dock')) return;
-    if (!isPlaying && !userManuallyPaused) setMusic(true, false);
-  };
-  window.addEventListener('pointerdown', unlock, { capture: true, passive: true });
-  window.addEventListener('keydown', unlock, { capture: true, passive: true });
-}
-
-// Attempt playing immediately on link open, and arm instant unlock on first touch if browser blocks unmuted autoplay
-(function tryAutoPlayOnOpen() {
+// Prepare first song metadata silently; playback starts when clicking the Open Gift button
+(function initPlaylist() {
   updateMusicUI();
   if (playlist.length) {
     songEl.src = playlist[0];
     songEl.setAttribute('data-track', '0');
   }
-  isPlaying = true;
-  loadAndPlayTrack(0, false);
-  armFirstTapAudio();
 })();
 
 /* ---- 6. GATE ENTRY & SCROLL REVEAL ---- */
@@ -2451,7 +2426,7 @@ $('openGateBtn').onclick = () => {
   window.scrollTo({ top: 0, behavior: 'auto' });
   $('gate').classList.add('off');
   $('main').classList.add('on');
-  if (!isPlaying && !userManuallyPaused) setMusic(true, false);
+  setMusic(true, false);
   fireworkShow(5, 340);
   spawnConfetti(36);
   balloons(6);
