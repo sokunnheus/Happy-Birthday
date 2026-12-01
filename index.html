@@ -1356,21 +1356,7 @@ body.gate-locked {
 
 /* ==================== FLOATING MUSIC PLAYER & FOOTER ==================== */
 .music-dock {
-  position: fixed;
-  right: 14px;
-  bottom: max(14px, env(safe-area-inset-bottom));
-  z-index: 395;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 5px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1.5px solid rgba(224, 64, 123, 0.3);
-  color: var(--rose-600);
-  box-shadow: 0 10px 26px rgba(184, 37, 90, 0.28);
+  display: none !important;
 }
 #musicBtn {
   display: inline-flex;
@@ -1415,7 +1401,7 @@ body.gate-locked {
 }
 
 footer {
-  padding: 22px 18px 88px;
+  padding: 22px 18px 46px;
   text-align: center;
   color: var(--rose-600);
   font-size: 17px;
@@ -1663,8 +1649,8 @@ footer {
   <button class="btn-soft km-ui" id="lightboxClose" style="margin-top:14px">បិទ ✕</button>
 </div>
 
-<!-- FLOATING MUSIC PLAYER -->
-<div class="music-dock" role="region" aria-label="ឧបករណ៍បញ្ជាតន្ត្រី">
+<!-- FLOATING MUSIC PLAYER (hidden in UI; background playback remains active) -->
+<div class="music-dock" hidden aria-hidden="true">
   <button id="musicBtn" class="km-ui" aria-label="បើក ឬ បិទតន្ត្រី">
     <span class="eq-bars" aria-hidden="true"><span></span><span></span><span></span></span>
     <span id="musicLabel">តន្ត្រី</span>
