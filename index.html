@@ -46,7 +46,6 @@ body {
     radial-gradient(circle at 24% 68%, rgba(249, 226, 174, 0.28) 0%, transparent 42%),
     radial-gradient(circle at 60% 88%, rgba(255, 134, 184, 0.48) 0%, transparent 48%),
     linear-gradient(180deg, var(--blush-50) 0%, var(--blush-100) 40%, var(--blush-200) 100%);
-  background-attachment: fixed;
   min-height: 100vh;
   overflow-x: hidden;
   overflow-x: clip;
@@ -91,7 +90,7 @@ button {
   letter-spacing: 0;
 }
 
-/* Ambient blurred orbs behind content */
+/* Ambient soft radial glow orbs behind content (zero GPU blur cost) */
 .ambient-bg {
   position: fixed;
   inset: 0;
@@ -102,14 +101,11 @@ button {
 .orb {
   position: absolute;
   border-radius: 50%;
-  filter: blur(55px);
-  opacity: 0.55;
-  will-change: transform;
-  animation: orbFloat 16s ease-in-out infinite alternate;
+  opacity: 0.6;
 }
-.orb.o1 { width: 310px; height: 310px; background: #ff9bc4; top: -60px; left: -70px; }
-.orb.o2 { width: 280px; height: 280px; background: #ffd2e6; top: 32%; right: -80px; animation-delay: -5s; }
-.orb.o3 { width: 340px; height: 340px; background: #ff9ec7; bottom: -80px; left: 15%; animation-delay: -9s; }
+.orb.o1 { width: 340px; height: 340px; background: radial-gradient(circle, rgba(255,155,196,.75) 0%, transparent 70%); top: -70px; left: -80px; }
+.orb.o2 { width: 320px; height: 320px; background: radial-gradient(circle, rgba(255,210,230,.75) 0%, transparent 70%); top: 30%; right: -90px; }
+.orb.o3 { width: 360px; height: 360px; background: radial-gradient(circle, rgba(255,158,199,.68) 0%, transparent 70%); bottom: -90px; left: 10%; }
 
 /* Canvas FX layer (fireworks, confetti, finger sparkles) */
 #fx {
@@ -121,7 +117,7 @@ button {
   z-index: 420;
 }
 
-/* Soft-blurred bokeh falling sakura petals & blossoms (3 depth layers) */
+/* Lightweight falling sakura petals & blossoms (GPU transform-only, zero blur filter) */
 .fl {
   position: fixed;
   z-index: 8;
@@ -140,23 +136,19 @@ button {
 }
 .fl.depth-far {
   z-index: 4;
-  filter: blur(3.4px);
-  --petal-alpha: 0.42;
+  --petal-alpha: 0.36;
 }
 .fl.depth-mid {
   z-index: 7;
-  filter: blur(1.8px);
-  --petal-alpha: 0.68;
+  --petal-alpha: 0.58;
 }
 .fl.depth-near {
   z-index: 16;
-  filter: blur(0.75px) drop-shadow(0 3px 6px rgba(229, 54, 120, 0.18));
-  --petal-alpha: 0.86;
+  --petal-alpha: 0.82;
 }
 .fl.up {
   z-index: 6;
   animation-name: balloonRise;
-  filter: drop-shadow(0 6px 10px rgba(214, 51, 108, 0.2));
 }
 
 @keyframes orbFloat {
@@ -238,14 +230,12 @@ button {
   100% { transform: translate(-50%, -50%) scale(2.1); opacity: 0; }
 }
 
-/* Shared Glassmorphism Card & Shimmer Buttons */
+/* Shared Frosted Pink Card & Shimmer Buttons (no heavy scroll blur on mobile) */
 .glass-card {
-  background: linear-gradient(155deg, var(--glass-strong), rgba(255, 224, 238, 0.72));
-  backdrop-filter: blur(18px) saturate(145%);
-  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  background: linear-gradient(155deg, rgba(255, 250, 253, 0.92), rgba(255, 228, 240, 0.88));
   border: 1.5px solid var(--glass-border);
   border-radius: 30px;
-  box-shadow: var(--shadow-rose), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  box-shadow: var(--shadow-rose), inset 0 1px 0 rgba(255, 255, 255, 0.95);
 }
 
 .btn-primary {
@@ -643,7 +633,6 @@ body.gate-locked {
   height: 100%;
   object-fit: cover;
   object-position: center 22%;
-  animation: kenBurns 16s ease-in-out infinite alternate;
 }
 .polaroid-cap {
   margin-top: 10px;
@@ -1134,7 +1123,6 @@ body.gate-locked {
   object-fit: cover;
   object-position: center 20%;
   border-radius: 14px;
-  animation: kenBurns 12s ease-in-out infinite alternate;
 }
 
 .modal-text {
@@ -1683,7 +1671,7 @@ footer {
   </button>
   <button id="musicNextBtn" title="ប្តូរបទបន្ទាប់" aria-label="បទចម្រៀងបន្ទាប់">⏭</button>
 </div>
-<audio id="songAudio" preload="auto" playsinline></audio>
+<audio id="songAudio" preload="metadata" playsinline></audio>
 
 <script>
 /* ============================================================================
@@ -1888,86 +1876,92 @@ $('letterSign').textContent = CONFIG.loveLetter.signature;
   }
 })();
 
-/* ---- 3. CANVAS FX: FIREWORKS, CONFETTI & FINGER SPARKLES ---- */
+/* ---- 3. CANVAS FX: LIGHTWEIGHT FIREWORKS, CONFETTI & SPARKLES ---- */
 const fxCanvas = $('fx');
 const ctx = fxCanvas.getContext('2d');
 let particles = [];
-let dpr = 1;
+let fxRunning = false;
 
 function resizeCanvas() {
-  dpr = Math.min(window.devicePixelRatio || 1, 2);
-  fxCanvas.width = Math.floor(window.innerWidth * dpr);
-  fxCanvas.height = Math.floor(window.innerHeight * dpr);
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  fxCanvas.width = window.innerWidth;
+  fxCanvas.height = window.innerHeight;
 }
 resizeCanvas();
 window.addEventListener('resize', resizeCanvas);
 
 const palette = ['#ff6ea4', '#ffb3cf', '#ffe1ee', '#f7dfa9', '#e4b663', '#ff4d8d', '#ffffff'];
 
-function spawnFirework(x, y, count = 65) {
+function ensureFxLoop() {
+  if (!fxRunning && particles.length > 0) {
+    fxRunning = true;
+    requestAnimationFrame(fxLoop);
+  }
+}
+
+function spawnFirework(x, y, count = 42) {
   if (reduceMotion) return;
   for (let i = 0; i < count; i++) {
     const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.25;
-    const spd = 1.6 + Math.random() * 5.2;
+    const spd = 1.5 + Math.random() * 4.4;
     particles.push({
       kind: 'spark',
       x, y,
       vx: Math.cos(ang) * spd,
       vy: Math.sin(ang) * spd,
-      r: 1.8 + Math.random() * 2.2,
+      r: 1.8 + Math.random() * 2,
       life: 1,
-      decay: 0.012 + Math.random() * 0.01,
+      decay: 0.015 + Math.random() * 0.01,
       color: palette[(Math.random() * palette.length) | 0]
     });
   }
+  ensureFxLoop();
 }
 
-function spawnConfetti(count = 40) {
+function spawnConfetti(count = 28) {
   if (reduceMotion) return;
   for (let i = 0; i < count; i++) {
     particles.push({
       kind: 'confetti',
       x: Math.random() * window.innerWidth,
-      y: -15 - Math.random() * 60,
-      vx: (Math.random() - 0.5) * 3.2,
-      vy: 2 + Math.random() * 3.2,
-      w: 6 + Math.random() * 6,
-      h: 4 + Math.random() * 5,
+      y: -15 - Math.random() * 50,
+      vx: (Math.random() - 0.5) * 2.8,
+      vy: 2 + Math.random() * 2.8,
+      w: 6 + Math.random() * 5,
+      h: 4 + Math.random() * 4,
       rot: Math.random() * 6.28,
-      vrot: (Math.random() - 0.5) * 0.22,
+      vrot: (Math.random() - 0.5) * 0.2,
       life: 1,
-      decay: 0.0055,
+      decay: 0.0065,
       color: palette[(Math.random() * palette.length) | 0]
     });
   }
+  ensureFxLoop();
 }
 
 function spawnPointerSparkle(x, y) {
-  if (reduceMotion || particles.length > 420) return;
-  for (let i = 0; i < 2; i++) {
-    particles.push({
-      kind: 'star',
-      x: x + (Math.random() - 0.5) * 14,
-      y: y + (Math.random() - 0.5) * 14,
-      vx: (Math.random() - 0.5) * 1.1,
-      vy: -0.6 - Math.random() * 1.1,
-      r: 3 + Math.random() * 3.5,
-      life: 1,
-      decay: 0.032,
-      color: Math.random() > 0.45 ? '#ffe79e' : '#ff85b3'
-    });
-  }
+  if (reduceMotion || particles.length > 160) return;
+  particles.push({
+    kind: 'star',
+    x: x + (Math.random() - 0.5) * 10,
+    y: y + (Math.random() - 0.5) * 10,
+    vx: (Math.random() - 0.5) * 0.8,
+    vy: -0.5 - Math.random() * 0.8,
+    r: 2.5 + Math.random() * 2.2,
+    life: 1,
+    decay: 0.04,
+    color: Math.random() > 0.45 ? '#ffe79e' : '#ff85b3'
+  });
+  ensureFxLoop();
 }
 
-function fireworkShow(bursts = 6, interval = 320) {
+function fireworkShow(bursts = 5, interval = 320) {
   if (reduceMotion) return;
   for (let i = 0; i < bursts; i++) {
     setTimeout(() => {
       spawnFirework(
         window.innerWidth * (0.14 + Math.random() * 0.72),
         window.innerHeight * (0.12 + Math.random() * 0.44),
-        60
+        38
       );
     }, i * interval);
   }
@@ -1975,130 +1969,115 @@ function fireworkShow(bursts = 6, interval = 320) {
 
 function spawnSlowFirework(x, y) {
   if (reduceMotion) return;
-  const count = 52;
+  const count = 20;
   const huePick = [
     ['#ff4f93', '#ffd4e6'],
     ['#ff73ab', '#fff2fa'],
     ['#ff88b9', '#ffe7a6'],
-    ['#ffa6ca', '#ffffff'],
-    ['#f7d996', '#ff9bc4']
-  ][(Math.random() * 5) | 0];
+    ['#ffa6ca', '#ffffff']
+  ][(Math.random() * 4) | 0];
   for (let i = 0; i < count; i++) {
     const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.2;
-    const spd = 0.65 + Math.random() * 1.65;
+    const spd = 0.65 + Math.random() * 1.4;
     particles.push({
       kind: 'slowSpark',
       x, y,
       vx: Math.cos(ang) * spd,
       vy: Math.sin(ang) * spd,
-      r: 1.9 + Math.random() * 2.1,
+      r: 2.0 + Math.random() * 1.6,
       life: 1,
-      decay: 0.0044 + Math.random() * 0.0024,
+      decay: 0.0058 + Math.random() * 0.0025,
       color: i % 3 === 0 ? huePick[1] : huePick[0]
     });
   }
+  ensureFxLoop();
 }
 
-function spawnSlowRocket(allowTwin = true) {
-  if (reduceMotion || document.hidden || particles.length > 680) return;
-  const launchOne = () => {
-    const x = window.innerWidth * (0.1 + Math.random() * 0.8);
-    const startY = window.innerHeight * (0.86 + Math.random() * 0.1);
-    const targetY = window.innerHeight * (0.1 + Math.random() * 0.32);
-    const vy = -(2.8 + Math.random() * 1.2);
-    particles.push({
-      kind: 'rocket',
-      x,
-      y: startY,
-      vx: (Math.random() - 0.5) * 0.55,
-      vy,
-      targetY,
-      life: 1,
-      decay: 0.0035,
-      color: Math.random() > 0.35 ? '#ff84b6' : '#ffe4a3'
-    });
-  };
-  launchOne();
-  if (allowTwin && Math.random() > 0.42) {
-    setTimeout(launchOne, 320);
-  }
+function spawnSlowRocket() {
+  if (reduceMotion || document.hidden || particles.length > 180) return;
+  const x = window.innerWidth * (0.14 + Math.random() * 0.72);
+  const startY = window.innerHeight * 0.88;
+  const targetY = window.innerHeight * (0.12 + Math.random() * 0.28);
+  particles.push({
+    kind: 'rocket',
+    x,
+    y: startY,
+    vx: (Math.random() - 0.5) * 0.45,
+    vy: -(2.8 + Math.random() * 1.0),
+    targetY,
+    life: 1,
+    decay: 0.004,
+    color: Math.random() > 0.35 ? '#ff84b6' : '#ffe4a3'
+  });
+  ensureFxLoop();
 }
 
-(function fxLoop() {
-  ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
-  if (particles.length) {
-    particles = particles.filter(p => p.life > 0);
-    for (const p of particles) {
-      p.x += p.vx;
-      p.y += p.vy;
-      p.life -= p.decay;
-      ctx.save();
-      ctx.globalAlpha = Math.max(0, p.life);
-      ctx.fillStyle = p.color;
-      if (p.kind === 'rocket') {
-        p.vy *= 0.993;
-        ctx.globalAlpha = 0.86;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, 2.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.globalAlpha = 0.28;
-        ctx.beginPath();
-        ctx.arc(p.x - p.vx * 2.2, p.y - p.vy * 2.2, 5, 0, Math.PI * 2);
-        ctx.fill();
-        if (p.y <= p.targetY || p.vy > -1.0) {
-          p.life = 0;
-          spawnSlowFirework(p.x, p.y);
-        }
-      } else if (p.kind === 'slowSpark') {
-        p.vy += 0.011;
-        p.vx *= 0.981;
-        p.vy *= 0.981;
-        const alpha = Math.max(0, p.life * 0.8);
-        ctx.globalAlpha = alpha * 0.32;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r * 2.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.globalAlpha = alpha;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (p.kind === 'spark') {
-        p.vy += 0.055;
-        p.vx *= 0.985;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (p.kind === 'confetti') {
-        p.vy += 0.03;
-        p.rot += p.vrot;
-        ctx.translate(p.x, p.y);
-        ctx.rotate(p.rot);
-        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
-      } else if (p.kind === 'star') {
-        ctx.translate(p.x, p.y);
-        const r = p.r * p.life;
-        ctx.beginPath();
-        ctx.moveTo(0, -r * 1.6);
-        ctx.lineTo(r * 0.45, -r * 0.45);
-        ctx.lineTo(r * 1.6, 0);
-        ctx.lineTo(r * 0.45, r * 0.45);
-        ctx.lineTo(0, r * 1.6);
-        ctx.lineTo(-r * 0.45, r * 0.45);
-        ctx.lineTo(-r * 1.6, 0);
-        ctx.lineTo(-r * 0.45, -r * 0.45);
-        ctx.closePath();
-        ctx.fill();
+function fxLoop() {
+  ctx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+  const next = [];
+  for (let i = 0; i < particles.length; i++) {
+    const p = particles[i];
+    p.x += p.vx;
+    p.y += p.vy;
+    p.life -= p.decay;
+    if (p.life <= 0) continue;
+
+    ctx.globalAlpha = Math.max(0, p.life);
+    ctx.fillStyle = p.color;
+
+    if (p.kind === 'rocket') {
+      p.vy *= 0.993;
+      ctx.globalAlpha = 0.82;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 2.3, 0, Math.PI * 2);
+      ctx.fill();
+      if (p.y <= p.targetY || p.vy > -1.0) {
+        spawnSlowFirework(p.x, p.y);
+        continue;
       }
+    } else if (p.kind === 'slowSpark') {
+      p.vy += 0.011;
+      p.vx *= 0.981;
+      p.vy *= 0.981;
+      ctx.globalAlpha = Math.max(0, p.life * 0.72);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (p.kind === 'spark') {
+      p.vy += 0.055;
+      p.vx *= 0.985;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (p.kind === 'confetti') {
+      p.vy += 0.03;
+      p.rot += p.vrot;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
       ctx.restore();
+    } else if (p.kind === 'star') {
+      const r = p.r * p.life;
+      ctx.fillRect(p.x - r, p.y - 0.8, r * 2, 1.6);
+      ctx.fillRect(p.x - 0.8, p.y - r, 1.6, r * 2);
     }
+    next.push(p);
   }
-  requestAnimationFrame(fxLoop);
-})();
+  particles = next;
+  ctx.globalAlpha = 1;
+
+  if (particles.length > 0) {
+    requestAnimationFrame(fxLoop);
+  } else {
+    fxRunning = false;
+  }
+}
 
 let lastSparkAt = 0;
 window.addEventListener('pointermove', e => {
   const now = performance.now();
-  if (now - lastSparkAt > 28) {
+  if (now - lastSparkAt > 60) {
     lastSparkAt = now;
     spawnPointerSparkle(e.clientX, e.clientY);
   }
@@ -2107,64 +2086,72 @@ window.addEventListener('pointermove', e => {
 window.addEventListener('pointerdown', e => {
   if (!$('main').classList.contains('on')) return;
   if (!e.target.closest('button, .gift-tile, .polaroid, .slide-stage, .game-heart')) {
-    spawnFirework(e.clientX, e.clientY, 34);
+    spawnFirework(e.clientX, e.clientY, 24);
   }
 });
 
-/* ---- 4. FLOATING SOFT-BLURRED PINK FLOWERS & BALLOONS ---- */
+/* ---- 4. LIGHTWEIGHT FALLING SOFT PINK FLOWERS & BALLOONS ---- */
 let activeFloaters = 0;
-const PETAL_COLORS = ['#ff6ba8', '#ff9bc4', '#ffb8d6', '#ff5498', '#ffd2e5'];
+let petalUid = 0;
+const PETAL_COLORS = ['#ff6ba8', '#ff9bc4', '#ffb8d6', '#ffd2e5'];
 
-function makeSoftPetalSvg(color, isBlossom) {
+function makeSoftPetalSvg(color, isBlossom, isSoft) {
+  const gradId = `pg_${++petalUid}`;
+  const edgeOpacity = isSoft ? '0' : '0.85';
+  const fillDef = isSoft
+    ? `<defs><radialGradient id="${gradId}" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="${color}" stop-opacity="0.95"/><stop offset="65%" stop-color="${color}" stop-opacity="0.45"/><stop offset="100%" stop-color="${color}" stop-opacity="${edgeOpacity}"/></radialGradient></defs>`
+    : '';
+  const fillAttr = isSoft ? `url(#${gradId})` : color;
+
   if (isBlossom) {
-    return `<svg viewBox="0 0 32 32" aria-hidden="true">
-      <g fill="${color}">
+    return `<svg viewBox="0 0 32 32" aria-hidden="true">${fillDef}
+      <g fill="${fillAttr}">
         <ellipse cx="16" cy="7" rx="4.5" ry="6.5"/>
         <ellipse cx="24" cy="13" rx="4.5" ry="6.5" transform="rotate(72 24 13)"/>
         <ellipse cx="21" cy="23" rx="4.5" ry="6.5" transform="rotate(144 21 23)"/>
         <ellipse cx="11" cy="23" rx="4.5" ry="6.5" transform="rotate(216 11 23)"/>
         <ellipse cx="8" cy="13" rx="4.5" ry="6.5" transform="rotate(288 8 13)"/>
       </g>
-      <circle cx="16" cy="16" r="3" fill="#fff5cc"/>
+      <circle cx="16" cy="16" r="2.8" fill="#fff5cc" opacity="${isSoft ? '0.6' : '0.95'}"/>
     </svg>`;
   }
-  return `<svg viewBox="0 0 24 24" aria-hidden="true">
-    <path d="M12 2 C17 6, 20 13, 12 22 C4 13, 7 6, 12 2 Z" fill="${color}"/>
+  return `<svg viewBox="0 0 24 24" aria-hidden="true">${fillDef}
+    <path d="M12 2 C17 6, 20 13, 12 22 C4 13, 7 6, 12 2 Z" fill="${fillAttr}"/>
   </svg>`;
 }
 
 function spawnFloater(isBalloon = false, preSeedDelaySec = 0) {
-  if (reduceMotion || document.hidden || activeFloaters > 52) return;
+  if (reduceMotion || document.hidden || activeFloaters > 14) return;
   activeFloaters++;
   const el = document.createElement('span');
-  el.style.left = `${2 + Math.random() * 94}vw`;
+  el.style.left = `${3 + Math.random() * 92}vw`;
 
   let dur;
   if (isBalloon) {
-    dur = 9.5 + Math.random() * 5;
+    dur = 9.5 + Math.random() * 4.5;
     el.className = 'fl up';
     el.textContent = ['🎈','💗','🎈'][(Math.random() * 3) | 0];
-    el.style.fontSize = `${26 + Math.random() * 14}px`;
+    el.style.fontSize = `${24 + Math.random() * 12}px`;
   } else {
     const color = PETAL_COLORS[(Math.random() * PETAL_COLORS.length) | 0];
-    const isBlossom = Math.random() > 0.42;
-    el.innerHTML = makeSoftPetalSvg(color, isBlossom);
-
-    // All petals are dreamy & soft-blurred ("ស្រមូលៗ") with varied depth & speed
+    const isBlossom = Math.random() > 0.45;
     const roll = Math.random();
+    const isSoft = roll < 0.72;
+    el.innerHTML = makeSoftPetalSvg(color, isBlossom, isSoft);
+
     const sway = Math.random() > 0.5 ? ' sway-b' : '';
     let size;
-    if (roll < 0.44) {
-      dur = 13 + Math.random() * 4.5;
-      size = 14 + Math.random() * 8;
+    if (roll < 0.42) {
+      dur = 12.5 + Math.random() * 4;
+      size = 16 + Math.random() * 7;
       el.className = 'fl depth-far' + sway;
-    } else if (roll < 0.82) {
-      dur = 10 + Math.random() * 3.5;
-      size = 18 + Math.random() * 9;
+    } else if (roll < 0.78) {
+      dur = 10 + Math.random() * 3;
+      size = 19 + Math.random() * 7;
       el.className = 'fl depth-mid' + sway;
     } else {
-      dur = 8 + Math.random() * 2.8;
-      size = 22 + Math.random() * 9;
+      dur = 8 + Math.random() * 2.5;
+      size = 21 + Math.random() * 7;
       el.className = 'fl depth-near' + sway;
     }
     el.style.width = `${size}px`;
@@ -2181,25 +2168,26 @@ function spawnFloater(isBalloon = false, preSeedDelaySec = 0) {
 }
 
 const petals = (n = 1) => {
-  for (let i = 0; i < n; i++) {
-    setTimeout(() => spawnFloater(false, 0), i * 80);
+  const cap = Math.min(n, 6);
+  for (let i = 0; i < cap; i++) {
+    setTimeout(() => spawnFloater(false, 0), i * 160);
   }
 };
 const balloons = (n = 1) => {
-  for (let i = 0; i < n; i++) {
-    setTimeout(() => spawnFloater(true, 0), i * 190);
+  const cap = Math.min(n, 5);
+  for (let i = 0; i < cap; i++) {
+    setTimeout(() => spawnFloater(true, 0), i * 240);
   }
 };
 
-// Pre-seed soft-blurred pink petals & launch slow looping fireworks abundantly
+// Light & smooth: few soft pink petals + gentle occasional slow firework
 if (!reduceMotion) {
-  for (let i = 0; i < 22; i++) {
-    spawnFloater(false, -(Math.random() * 11));
+  for (let i = 0; i < 6; i++) {
+    spawnFloater(false, -(Math.random() * 9));
   }
-  setInterval(() => spawnFloater(false, 0), 230);
-  setTimeout(() => spawnSlowRocket(true), 250);
-  setTimeout(() => spawnSlowRocket(false), 700);
-  setInterval(() => spawnSlowRocket(true), 1050);
+  setInterval(() => spawnFloater(false, 0), 1150);
+  setTimeout(spawnSlowRocket, 1200);
+  setInterval(spawnSlowRocket, 4400);
 }
 
 /* ---- 5. SEQUENTIAL 4-SONG PLAYLIST (song1 -> song2 -> song3 -> song4 -> loop + AUTOPLAY + FALLBACK) ---- */
