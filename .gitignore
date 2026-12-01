@@ -1,0 +1,7 @@
+# Keep raw uncompressed 38MB originals local only; site uses compressed images/
+image/
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
